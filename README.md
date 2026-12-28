@@ -101,7 +101,7 @@ python3 -m http.server 8000
 
 ## ✅ 테스트
 
-Node 20 이상이면 의존성 설치 없이 바로 돌아갑니다.
+Node 20.19 이상이면 의존성 설치 없이 바로 돌아갑니다.
 
 ```bash
 npm test

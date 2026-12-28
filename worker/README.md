@@ -23,7 +23,7 @@ Worker는 `https://kongi-room-share.anbu-pilot.workers.dev` 에 배포되어 있
 
 ## 배포 (한 번만, 약 5분)
 
-1. Cloudflare 계정을 만들고(무료) 이 폴더에서 아래를 실행합니다. 브라우저가 열리며 로그인을 묻습니다.
+1. Cloudflare 계정을 만들고(무료) 이 폴더에서 아래를 실행합니다(Node 22.19 이상 필요, `node --version` 으로 확인). 브라우저가 열리며 로그인을 묻습니다.
 
 ```bash
 cd worker

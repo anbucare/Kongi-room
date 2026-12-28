@@ -19,15 +19,35 @@ function newCode() {
   return Array.from(b, (x) => CODE_ABC[x % CODE_ABC.length]).join('');
 }
 async function readBody(req, max) {
+  // at most 3 bytes per character: a body that announces a length that cannot fit is refused before it is read
+  if (Number(req.headers.get('content-length')) > max * 3) throw new Error('too large');
   const text = await req.text();
   if (text.length > max) throw new Error('too large');
   return JSON.parse(text);
+}
+
+// Write limits (T-03-084): KV writes are a daily budget that deployments need too. Token buckets in this isolate's memory:
+// no IP address or other visitor data is read or kept. Each isolate lets at most 250 backups and 125 notes a day through.
+// Every POST counts, stored or not, so this also limits how often a large body is read.
+// A refused visitor keeps everything: the app offers the file export instead of a code and opens the mail app instead of the
+// form, and someone sent here from the old address is told to open the old link again later (index.html, ?carry=later).
+const LIMITS = { backup: { burst: 10, refillMs: 6 * 60 * 1000 }, feedback: { burst: 5, refillMs: 12 * 60 * 1000 } };
+const buckets = {};
+function allowed(name) {
+  const { burst, refillMs } = LIMITS[name], now = Date.now();
+  const b = buckets[name] || (buckets[name] = { left: burst, at: now });
+  b.left = Math.min(burst, b.left + (now - b.at) / refillMs);
+  b.at = now;
+  if (b.left < 1) return false;
+  b.left -= 1;
+  return true;
 }
 
 // Small JSON API next to the site: in-app feedback and backup transfer codes, both kept in the SITE namespace.
 async function api(req, env, url) {
   const path = url.pathname;
   if (path === '/api/feedback' && req.method === 'POST') {
+    if (!allowed('feedback')) return json({ error: 'busy' }, 429);
     let b;
     try { b = await readBody(req, 8000); } catch (e) { return json({ error: 'bad request' }, 400); }
     const text = String(b.text || '').trim().slice(0, 2000);
@@ -42,8 +62,10 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
   if (path === '/api/backup' && req.method === 'POST') {
+    if (!allowed('backup')) return json({ error: 'busy' }, 429);
     let b;
-    try { b = await readBody(req, 400000); } catch (e) { return json({ error: 'too large or invalid' }, 400); }
+    // everything the app can save (50 photos with notes at most) is about 42,000 characters
+    try { b = await readBody(req, 100000); } catch (e) { return json({ error: 'too large or invalid' }, 400); }
     if (!b || b.app !== 'kongi-room' || typeof b.data !== 'object') return json({ error: 'invalid' }, 400);
     const code = newCode();
     await env.SITE.put('backup/' + code, JSON.stringify(b), { expirationTtl: 60 * 60 * 24 * 90 });
@@ -56,7 +78,7 @@ async function api(req, env, url) {
   if (m && req.method === 'GET') {
     const v = await env.SITE.get('backup/' + m[1]);
     if (v === null) return json({ error: 'not found' }, 404);
-    return new Response(v, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    return new Response(v, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   }
   return json({ error: 'not found' }, 404);
 }
