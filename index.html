@@ -5,7 +5,8 @@
 <script>
 /* The site moved from GitHub Pages to Cloudflare. On the old address, carry this browser's
    progress over with a one-time transfer code and send the visitor to the new address.
-   On the new address, ?carry=CODE loads that progress once. */
+   On the new address, ?carry=CODE loads that progress once; ?carry=later tells a visitor
+   whose room here is still empty that it could not be moved just now. */
 (function(){
   var NEW='https://kongi-room.anbu-pilot.workers.dev/';
   var h=location.hostname;
@@ -17,24 +18,25 @@
     var data={},n=0;
     try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k==='run')continue;data[k]=localStorage.getItem(k);n++}}catch(e){}
     if(!(data.intimacy||data.log||data.album||data.shelf||data.streak)){go();return}
-    var done=false,t=setTimeout(function(){if(!done){done=true;go()}},4000);
+    var done=false,t=setTimeout(function(){if(!done){done=true;go('later')}},4000);
     fetch(NEW+'api/backup',{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({app:'kongi-room',v:1,at:new Date().toISOString(),from:location.origin,data:data})})
-      .then(function(r){return r.ok?r.json():null}).then(function(j){if(!done){done=true;clearTimeout(t);go(j&&j.code)}})
-      .catch(function(){if(!done){done=true;clearTimeout(t);go()}});
+      .then(function(r){return r.ok?r.json():null}).then(function(j){if(!done){done=true;clearTimeout(t);go(j&&j.code||'later')}})
+      .catch(function(){if(!done){done=true;clearTimeout(t);go('later')}});
     return;
   }
   var code=(q.get('carry')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(code.length!==8)return;
+  if(code!=='LATER'&&code.length!==8)return;
   var clean=function(){q.delete('carry');var s=q.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash)};
+  var ko=(navigator.language||'').indexOf('ko')===0;
+  var has=function(){try{return !!(localStorage.getItem('intimacy')||localStorage.getItem('log')||localStorage.getItem('album'))}catch(e){return false}};
+  if(code==='LATER'){clean();if(!has())alert(ko?'옛 주소의 기록을 지금은 옮기지 못했어요. 기록은 옛 주소에 그대로 있으니, 몇 분 뒤 옛 주소를 다시 열어 주세요.':'Your progress could not be moved right now. It is still saved under the old address, so please open the old link again in a few minutes.');return}
   var seen;try{seen=JSON.parse(localStorage.getItem('carried')||'[]')}catch(e){seen=[]}
   if(seen.indexOf(code)>=0){clean();return}
   document.documentElement.style.visibility='hidden';
   fetch('/api/backup/'+code).then(function(r){return r.ok?r.json():null}).then(function(snap){
     var ok=false;
     if(snap&&snap.app==='kongi-room'&&snap.data){
-      var has=false;try{has=!!(localStorage.getItem('intimacy')||localStorage.getItem('log')||localStorage.getItem('album'))}catch(e){}
-      var ko=(navigator.language||'').indexOf('ko')===0;
-      if(!has||confirm(ko?'옛 주소에서 쓰던 콩이와의 기록을 이 주소로 가져올까요? (지금 이 주소의 기록은 바뀌어요)':'Bring your progress from the old address here? (This replaces the progress saved here.)')){
+      if(!has()||confirm(ko?'옛 주소에서 쓰던 콩이와의 기록을 이 주소로 가져올까요? (지금 이 주소의 기록은 바뀌어요)':'Bring your progress from the old address here? (This replaces the progress saved here.)')){
         try{Object.keys(snap.data).forEach(function(k){localStorage.setItem(k,snap.data[k])});if(!('stats' in snap.data))localStorage.removeItem('stats');ok=true}catch(e){}
       }
     }

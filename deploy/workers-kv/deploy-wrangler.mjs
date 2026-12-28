@@ -39,7 +39,7 @@ const SITE_FILES = ['index.html', 'app.css', 'app.js', 'core.js', 'i18n.js', 'sw
   'google18dcee8c3b07397c.html'];
 const SITE_DIRS = ['icons', 'assets'];
 
-// Always a 4.x wrangler: the kv commands need its --remote flag (worker/ pins an older 4.27 for the share Worker).
+// Always a 4.x wrangler: the kv commands need its --remote flag (worker/ pins its own version for the share Worker).
 function wranglerCmd() {
   if (process.env.WRANGLER_BIN) return [process.env.WRANGLER_BIN];
   return ['npx', '--yes', 'wrangler@4'];
