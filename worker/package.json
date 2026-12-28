@@ -12,6 +12,6 @@
     "satori": "0.12.1"
   },
   "devDependencies": {
-    "wrangler": "4.27.0"
+    "wrangler": "4.177.0"
   }
 }
